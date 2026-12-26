@@ -311,7 +311,7 @@ export class Engine extends EventEmitter {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       issue.round += 1;
       this.set(issue, { state: 'building' });
-      const { result: made } = await this.step(issue, 'make', attempt > 1 ? 'Solving what failed' : 'Making it', (onLine) => this.builder({ cwd, prompt: ask, session: issue.session, budget, signal, onLine }));
+      const { result: made } = await this.step(issue, 'make', attempt > 1 ? 'Mend' : 'Make', (onLine) => this.builder({ cwd, prompt: ask, session: issue.session, budget, signal, onLine }));
       signal.throwIfAborted();
       issue.session = made.session ?? null;
       issue.cost += made.cost ?? 0;
@@ -320,12 +320,12 @@ export class Engine extends EventEmitter {
         this.tell(issue, 'has a question for you', `${made.text}\n\nAnswer on the page below and it goes on by itself.`);
         return this.set(issue, { state: 'question' });
       }
-      if (this.config.tidy) await this.step(issue, 'tidy', 'Tidying up', (onLine) => this.run(this.config.tidy, cwd, signal, onLine));
+      if (this.config.tidy) await this.step(issue, 'tidy', 'Tidy', (onLine) => this.run(this.config.tidy, cwd, signal, onLine));
       const changed = await this.commit(issue, cwd, made.text);
       if (!changed && !(await this.differs(cwd))) throw new Error(`Nothing was changed. ${made.text}`);
       issue.summary = made.text;
       // First what somebody is waiting for, then the checks: together they take the machine from each other.
-      await this.step(issue, 'show', 'Showing it', (onLine) => this.caughtUp(issue, cwd, signal, onLine));
+      await this.step(issue, 'show', 'Show', (onLine) => this.caughtUp(issue, cwd, signal, onLine));
       signal.throwIfAborted();
       const failed = await this.check(issue, cwd, signal);
       signal.throwIfAborted();
@@ -359,7 +359,7 @@ export class Engine extends EventEmitter {
     this.set(issue, { state: 'checking' });
     writeFileSync(join(cwd, NOTES, 'issue.md'), issueText(issue, this.nameOf));
     const files = await this.files(cwd);
-    const guard = this.step(issue, 'guard', 'Stays off protected files', async (onLine) => {
+    const guard = this.step(issue, 'guard', 'Limits', async (onLine) => {
       const wrong = files.filter((file) => this.config.protect.some((path) => file === path || (path.endsWith('/') && file.startsWith(path))));
       wrong.forEach((file) => onLine(`${file} may not be changed by AppLoop. Put it back as it is on the live branch.`));
       return !wrong.length;

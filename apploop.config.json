@@ -7,7 +7,7 @@
     { "id": "tests", "name": "Tests", "command": "npx ng test showcase --watch=false" },
     { "id": "build", "name": "Build", "command": "npx ng build showcase && node tools/pages.mjs" },
     { "id": "kit", "name": "Tests of the kit", "command": "npx ng test optimus-ext --watch=false", "when": ["projects/optimus-ext/"] },
-    { "id": "review", "name": "Second look", "command": "node {apploop}/checks/review.mjs", "agent": true }
+    { "id": "review", "name": "Review", "command": "node {apploop}/checks/review.mjs", "agent": true }
   ],
   "protect": ["projects/showcase/src/app/loop/", ".github/", ".claude/", "apploop/", "apploop.config.json", "package.json", "package-lock.json", "angular.json", "tsconfig.json", "tools/"],
   "live": { "folder": "dist/showcase/browser", "port": 4300, "push": null },

@@ -27,8 +27,9 @@ import { type Issue, STATES, isBusy } from './model';
               <p-tag [severity]="states[own.state].tone" [value]="states[own.state].name" />
               <p-button size="small" severity="secondary" [text]="true" [rounded]="true" icon="pi pi-minus" ariaLabel="Make this small" title="Make this small" (onClick)="small.set(true)" />
             </header>
-            @if (busy()) { <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i>{{ step() }}. The page changes by itself.</p> }
+            @if (busy()) { <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i>{{ own.state === 'building' ? 'The page changes by itself.' : 'You see the new version. It is being checked: ' + step() }}</p> }
             @else if (own.state === 'question') { <p>{{ question() }}</p> }
+            @else if (own.state === 'live') { <p>It is live. <a class="nx-link" [href]="loop.hello()?.live">Open the app</a></p> }
             @else if (own.summary) { <p>{{ own.summary }}</p> }
             @if (loop.mayTry(own) && (own.state === 'ready' || own.state === 'question')) {
               <form (submit)="$event.preventDefault(); send(own)">

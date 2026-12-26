@@ -89,6 +89,13 @@ describe('what people asked for', () => {
     expect(act).toHaveBeenCalledWith(1, 'change', { text: 'Make it blue', part: null });
   });
 
+  it('leads from the copy to the app once it is live', async () => {
+    begin([issue(1, { state: 'live' })], 'noor', 1);
+    const bar = TestBed.createComponent(TryBar);
+    await bar.whenStable();
+    expect(bar.nativeElement.querySelector('p a').href).toBe(HELLO.live);
+  });
+
   it('offers ideas of others while you type yours, and tells the button what is yours', () => {
     const { loop } = begin([issue(1, { by: 'teun', title: 'Export the bookings' }), issue(2, { news: ['noor'] })]);
     expect(loop.api.ideas('an export please').map(({ id }) => id)).toEqual(['1']);
