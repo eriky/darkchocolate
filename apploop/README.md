@@ -43,7 +43,7 @@ The engine knows no Angular. An app needs an `apploop.config.json`:
 
 | Setting | What |
 |---|---|
-| `preview` | The command that serves a copy with hot reload on `{port}`, and the ports there are. `done` is what it prints after each change, so that nobody is asked to try an old copy. One port is one copy at a time: a copy of the showcase takes about 5 GB of memory |
+| `preview` | The command that serves a copy with hot reload on `{port}`, and the ports there are. `done` is what it prints after each change, so that nobody is asked to try an old copy. One port is one copy at a time: a copy of the showcase takes about 3.5 GB of memory. Leave out what the checks do anyway: with type checking on, the showcase runs out of memory at the first change |
 | `checks` | Commands that have to pass. `when`: only if files there changed. `agent`: it may use Claude, so it gets the keys. The one called `build` also makes the live version |
 | `protect` | What AppLoop may never change: the checks, their settings, and its own buttons |
 | `tidy` | Runs after each change, before the checks |
