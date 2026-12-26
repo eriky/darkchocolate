@@ -93,7 +93,9 @@ import { StepsView } from './steps-view';
 export class IssueView {
   readonly issue = input.required<Issue>();
   protected readonly loop = inject(Loop);
-  protected readonly text = linkedSignal<number, string>({ source: () => this.issue().number, computation: () => '' });
+  private readonly number = computed(() => this.issue().number);
+  /** What you type stays while the issue changes under it, and goes with another number. */
+  protected readonly text = linkedSignal<number, string>({ source: this.number, computation: () => '' });
   protected readonly dev = computed(() => !!this.loop.me()?.dev);
   protected readonly kind = computed(() => KINDS[this.issue().kind]);
   protected readonly state = computed(() => STATES[this.issue().state]);

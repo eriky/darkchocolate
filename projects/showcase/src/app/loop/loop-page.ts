@@ -49,7 +49,7 @@ import { type Person, STATES, type State, wanted } from './model';
     li > a { display: flex; align-items: flex-start; gap: 0.875rem; padding: 0.875rem 1rem; border: 1px solid var(--p-content-border-color); border-radius: var(--p-content-border-radius); background: var(--p-content-background); color: inherit; text-decoration: none; }
     li > a:hover { border-color: var(--p-primary-color); }
     li > a:focus-visible { outline: 2px solid var(--p-primary-color); outline-offset: 2px; }
-    .now { border-color: var(--p-primary-color); }
+    li > a.now { border-color: var(--p-primary-color); }
     .votes { display: grid; justify-items: center; min-width: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
     .votes i { color: var(--p-text-muted-color); font-size: 0.75rem; }
     .what { display: grid; flex: 1; justify-items: start; gap: 0.25rem; min-width: 0; }

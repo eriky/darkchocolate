@@ -61,6 +61,22 @@ describe('what people asked for', () => {
     expect(view.nativeElement.querySelector('.evil, img[src=x]')).toBeNull();
   });
 
+  it('keeps what you type when somebody else votes meanwhile', async () => {
+    begin([issue(1)]);
+    const view = TestBed.createComponent(IssueView);
+    view.componentRef.setInput('issue', issue(1));
+    await view.whenStable();
+    const field = view.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    field.value = 'Half a sen';
+    field.dispatchEvent(new Event('input'));
+    view.componentRef.setInput('issue', issue(1, { votes: ['teun'] }));
+    await view.whenStable();
+    expect(field.value).toBe('Half a sen');
+    view.componentRef.setInput('issue', issue(2));
+    await view.whenStable();
+    expect(field.value).toBe('');
+  });
+
   it('sends what should be different from the copy you try', async () => {
     const { act } = begin([issue(1, { state: 'ready', summary: 'There is a button.' })], 'noor', 1);
     const bar = TestBed.createComponent(TryBar);

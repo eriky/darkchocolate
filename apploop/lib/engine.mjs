@@ -1,5 +1,5 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync, cpSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync, cpSync, copyFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { answerPrompt, firstPrompt, fixPrompt, issueText, mergePrompt, nextPrompt } from './prompts.mjs';
 import { git, start } from './run.mjs';
@@ -10,6 +10,7 @@ const APPLOOP = 'apploop';
 const MOST_LINES = 2000;
 /** Something the person who asked can read. */
 export class Refused extends Error {}
+const quoted = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
 const now = () => new Date().toISOString();
 
 /**
@@ -159,7 +160,7 @@ export class Engine extends EventEmitter {
     // A new version that is the old one again, so that nothing that was pushed has to be rewritten.
     const commit = await git(this.root, ...this.as(), 'commit-tree', await git(this.root, 'rev-parse', `${live.before.commit}^{tree}`), '-p', live.commit, '-m', `Take back: ${issue.title}\n\nAppLoop #${number}, by ${this.nameOf(by)}`);
     await git(this.root, 'update-ref', LIVE, commit, live.commit);
-    this.data.site = live.before.site;
+    Object.assign(this.data, { site: live.before.site, commit });
     this.say(issue, by, 'Took it back: the version before it is live again.');
     this.tell(issue, 'was taken back', 'Something was wrong with it, so the version before it is live again.');
     this.set(issue, { state: 'stopped', live: null });
@@ -282,6 +283,25 @@ export class Engine extends EventEmitter {
     }
   }
 
+  /**
+   * Waits until the copy shows what was just made. A server that is still starting misses a change, so each changed file
+   * is touched once it is up; `preview.done` is what it prints when it has caught up.
+   */
+  async caughtUp(issue, cwd, signal, onLine) {
+    await this.previewUp(issue, signal);
+    const { done } = this.config.preview;
+    if (!done || signal.aborted) return;
+    const lines = this.lines.get(`${issue.number}/preview`);
+    const times = () => lines.filter((line) => line.includes(done)).length;
+    const before = times();
+    for (const file of await this.files(cwd)) if (existsSync(join(cwd, file))) utimesSync(join(cwd, file), new Date(), new Date());
+    for (let tries = 0; tries < 360 && !signal.aborted; tries++) {
+      if (times() > before) return;
+      await new Promise((go) => setTimeout(go, 250));
+    }
+    onLine('It took too long. Reload the copy when it does not show the change.');
+  }
+
   async build(issue, prompt, signal) {
     this.set(issue, { state: 'building' });
     const cwd = await this.prepare(issue);
@@ -291,7 +311,7 @@ export class Engine extends EventEmitter {
     for (let attempt = 1; attempt <= attempts; attempt++) {
       issue.round += 1;
       this.set(issue, { state: 'building' });
-      const { result: made } = await this.step(issue, 'build', attempt > 1 ? 'Solving what failed' : 'Making it', (onLine) => this.builder({ cwd, prompt: ask, session: issue.session, budget, signal, onLine }));
+      const { result: made } = await this.step(issue, 'make', attempt > 1 ? 'Solving what failed' : 'Making it', (onLine) => this.builder({ cwd, prompt: ask, session: issue.session, budget, signal, onLine }));
       signal.throwIfAborted();
       issue.session = made.session ?? null;
       issue.cost += made.cost ?? 0;
@@ -304,11 +324,12 @@ export class Engine extends EventEmitter {
       const changed = await this.commit(issue, cwd, made.text);
       if (!changed && !(await this.differs(cwd))) throw new Error(`Nothing was changed. ${made.text}`);
       issue.summary = made.text;
+      // First what somebody is waiting for, then the checks: together they take the machine from each other.
+      await this.step(issue, 'show', 'Showing it', (onLine) => this.caughtUp(issue, cwd, signal, onLine));
+      signal.throwIfAborted();
       const failed = await this.check(issue, cwd, signal);
       signal.throwIfAborted();
       if (!failed.length) {
-        await this.previewUp(issue, signal);
-        signal.throwIfAborted();
         this.say(issue, APPLOOP, made.text);
         this.tell(issue, 'is ready to try', `${made.text}\n\nTry it here: ${this.url(issue)}?as=${issue.by}\nNot quite it? Point at it there and say what should be different. Happy? Put it live with one button.`);
         return this.set(issue, { state: 'ready' });
@@ -320,7 +341,7 @@ export class Engine extends EventEmitter {
     await this.closePreview(issue);
     this.set(issue, { state: 'failed' });
   }
-  run = async (command, cwd, signal, onLine, env) => (await start(command.replaceAll('{apploop}', `'${this.tools}'`), { cwd, signal, onLine, ...(env && { env }) }).done) === 0;
+  run = async (command, cwd, signal, onLine, env) => (await start(`nice -n 10 sh -c ${quoted(command.replaceAll('{apploop}', quoted(this.tools)))}`, { cwd, signal, onLine, ...(env && { env }) }).done) === 0;
   /** Keeps what was made, without the notes and what is only linked. */
   async commit(issue, cwd, text) {
     await git(cwd, 'add', '-A', '--', '.', ...[NOTES, ...(this.config.link ?? [])].map((path) => `:(exclude)${path}`));
@@ -369,7 +390,7 @@ export class Engine extends EventEmitter {
     // What was checked is what goes live: the same build, not a new one.
     this.keepSite(cwd, commit);
     await git(this.root, 'update-ref', LIVE, commit, before.commit);
-    this.data.site = commit;
+    Object.assign(this.data, { site: commit, commit });
     await this.closePreview(issue);
     await git(this.root, 'worktree', 'remove', '--force', cwd);
     this.say(issue, APPLOOP, 'It is live.');
@@ -407,7 +428,8 @@ export class Engine extends EventEmitter {
       }
     }
     this.save();
-    if (!this.data.site || !existsSync(this.site(this.data.site))) await this.firstSite();
+    // Also when you put work of your own on the live branch while this was off.
+    if (!this.data.site || this.data.commit !== (await git(this.root, 'rev-parse', LIVE)) || !existsSync(this.site(this.data.site))) await this.firstSite();
   }
   async firstSite() {
     const cwd = join(this.home, 'work', 'live');
@@ -421,7 +443,7 @@ export class Engine extends EventEmitter {
     if (!(await this.run(command, cwd, undefined, (line) => lines.push(line)))) throw new Error(`The app does not build as it is now:\n${lines.slice(-20).join('\n')}`);
     this.keepSite(cwd, commit);
     await git(this.root, 'worktree', 'remove', '--force', cwd);
-    this.data.site = commit;
+    Object.assign(this.data, { site: commit, commit });
     this.save();
   }
 }

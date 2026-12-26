@@ -17,7 +17,7 @@ after(async () => {
   }
 });
 let port = 47310;
-async function loop(builder, { ports = 2 } = {}) {
+async function loop(builder, { ports = 2, preview } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'apploop-'));
   const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   git('init', '-qb', 'main');
@@ -31,7 +31,7 @@ async function loop(builder, { ports = 2 } = {}) {
   const mails = [];
   const config = {
     name: 'Tiny', link: ['node_modules'], perDay: 5,
-    preview: { command: `node -e "require('http').createServer((q,r)=>r.end(require('fs').readFileSync('page.txt'))).listen({port})"`, ports: Array.from({ length: ports }, () => port++) },
+    preview: { command: `node -e "require('http').createServer((q,r)=>r.end(require('fs').readFileSync('page.txt'))).listen({port})"`, ports: Array.from({ length: ports }, () => port++), ...preview },
     checks: [{ id: 'build', name: 'Build', command: `! grep -q BROKEN page.txt && mkdir -p dist && cp page.txt dist/index.html` }, { id: 'env', name: 'No keys', command: 'test -z "$SECRET_KEY"' }],
     protect: ['rules.txt', 'ci/'], live: { folder: 'dist', port: 1, push: null }, origins: ['http://localhost:4200'],
     builder: { attempts: 2, budget: 1 }, mail: { from: 'loop@example.com' },
@@ -148,6 +148,16 @@ test('two at once: the second is checked together with the first, and a conflict
   engine.publish('noor', 3);
   await until(engine, 3, 'live');
   assert.match(live(), /^one and three/);
+});
+
+test('nobody is asked to try a copy that missed the change while it started', async () => {
+  // Reads the page before it is up, and again only for a change after that: as a dev server does.
+  const server = `const fs = require('fs'); const read = () => fs.readFileSync('page.txt', 'utf8'); let page = read();
+    setTimeout(() => { require('http').createServer((q, r) => r.end(page)).listen({port}); fs.watchFile('page.txt', { interval: 50 }, () => setTimeout(() => { page = read(); console.log('caught up'); }, 300)); }, 800);`;
+  const { engine } = await loop(async ({ cwd }) => { edit(cwd, 'hello', 'hi'); return { status: 'built', text: 'Done.' }; }, { preview: { command: `node -e "${server.replaceAll('\n', ' ')}"`, done: 'caught up' } });
+  engine.report('noor', idea());
+  engine.go('dev', 1);
+  assert.match(await (await fetch(engine.url(await until(engine, 1, 'ready')))).text(), /^hi/);
 });
 
 test('there are only so many places to try something, and stopping frees one', async () => {

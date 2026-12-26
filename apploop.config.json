@@ -1,7 +1,7 @@
 {
   "name": "OX showcase",
   "link": ["node_modules"],
-  "preview": { "command": "npx ng serve showcase --port {port}", "ports": [4401, 4402] },
+  "preview": { "command": "npx ng serve showcase --port {port}", "done": "bundle generation complete", "ports": [4401, 4402] },
   "tidy": "npm run ext:docs",
   "checks": [
     { "id": "tests", "name": "Tests", "command": "npx ng test showcase --watch=false" },
