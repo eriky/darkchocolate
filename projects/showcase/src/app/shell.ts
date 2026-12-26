@@ -9,6 +9,7 @@ import { OX_NAV_RAIL_IMPORTS } from 'optimus-ext/nav-rail';
 import { filter, map } from 'rxjs';
 import { Docs } from './data/docs';
 import { LevelIcon } from './level-icons';
+import { Loop } from './loop/loop';
 import { RECIPES } from './recipes';
 import { levelOf, nameOfOne } from './taxonomy';
 import { Theme } from './theme';
@@ -23,6 +24,8 @@ const PAGES = [
   { id: 'recipes', name: 'Recipes', icon: 'pi pi-th-large' },
   { id: 'foundations', name: 'Foundations', icon: 'pi pi-wrench' },
 ];
+/** What people asked for: only in the menu when AppLoop runs. */
+const LOOP = { id: 'loop', name: 'Feedback', icon: 'pi pi-comments' };
 
 @Component({
   selector: 'sc-shell',
@@ -34,7 +37,7 @@ const PAGES = [
           <sc-logo />
           <span class="ox-nav-rail-hide name"><b>OX</b><small>Optimus UI extensions</small></span>
         </a>
-        @for (item of pages; track item.id) {
+        @for (item of pages(); track item.id) {
           <a oxNavItem [routerLink]="['/', item.id]" [icon]="item.icon" [label]="item.name" [active]="current() === item.id"></a>
         }
         <span class="part ox-nav-rail-hide">Components</span>
@@ -95,7 +98,8 @@ export class Shell {
   protected readonly search = signal(false);
   protected readonly collapsed = signal(false);
   protected readonly navOpen = signal(false);
-  protected readonly pages = PAGES;
+  private readonly loop = inject(Loop);
+  protected readonly pages = computed(() => (this.loop.on() ? [...PAGES, LOOP] : PAGES));
   protected readonly purposes = PURPOSES.map(link);
   protected readonly optimus = OPTIMUS.map(link);
 
@@ -114,15 +118,16 @@ export class Shell {
     computation: (inside, previous) => inside || (previous?.value ?? false),
   });
   /** The page an open component or recipe belongs to. */
-  protected readonly parent = computed(() => (this.segments().length > 1 ? [...GROUPS, ...PAGES].find((item) => item.id === this.current()) : undefined));
+  protected readonly parent = computed(() => (this.segments().length > 1 ? [...GROUPS, ...PAGES, LOOP].find((item) => item.id === this.current()) : undefined));
   protected readonly title = computed(() => {
     const [first, name] = this.segments();
     if (first === 'recipes' && name) return RECIPES.find((recipe) => recipe.id === name)?.title ?? 'Not found';
+    if (first === 'loop' && name) return `Number ${name}`;
     if (first === 'component') {
       const doc = [...BASIC_DOCS, ...this.docs.components()].find((component) => component.name === name);
       return doc ? titleOf(doc) : this.docs.loading() ? '' : 'Not found';
     }
-    return [...GROUPS, ...PAGES].find((item) => item.id === first)?.name ?? 'Not found';
+    return [...GROUPS, ...PAGES, LOOP].find((item) => item.id === first)?.name ?? 'Not found';
   });
   protected readonly level = computed(() => (this.segments()[0] === 'component' ? levelOf(this.segments()[1] ?? '') : undefined));
   protected readonly one = nameOfOne;

@@ -19,6 +19,8 @@ export const routes: Routes = [
       { path: 'recipes', loadComponent: () => import('./recipes-page').then((m) => m.RecipesPage) },
       { path: 'recipes/:id', loadComponent: () => import('./recipe-page').then((m) => m.RecipePage) },
       { path: 'foundations', loadComponent: () => import('./foundations-page').then((m) => m.FoundationsPage) },
+      { path: 'loop', loadComponent: () => import('./loop/loop-page').then((m) => m.LoopPage) },
+      { path: 'loop/:number', loadComponent: () => import('./loop/loop-page').then((m) => m.LoopPage) },
       { path: ':purpose', loadComponent: () => import('./purpose-page').then((m) => m.PurposePage) },
     ],
   },

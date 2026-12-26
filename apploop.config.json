@@ -1,0 +1,24 @@
+{
+  "name": "OX showcase",
+  "link": ["node_modules"],
+  "preview": { "command": "npx ng serve showcase --port {port}", "ports": [4401, 4402] },
+  "tidy": "npm run ext:docs",
+  "checks": [
+    { "id": "tests", "name": "Tests", "command": "npx ng test showcase --watch=false" },
+    { "id": "build", "name": "Build", "command": "npx ng build showcase && node tools/pages.mjs" },
+    { "id": "kit", "name": "Tests of the kit", "command": "npx ng test optimus-ext --watch=false", "when": ["projects/optimus-ext/"] },
+    { "id": "review", "name": "Second look", "command": "node {apploop}/checks/review.mjs", "agent": true }
+  ],
+  "protect": ["projects/showcase/src/app/loop/", ".github/", ".claude/", "apploop/", "apploop.config.json", "package.json", "package-lock.json", "angular.json", "tsconfig.json", "tools/"],
+  "live": { "folder": "dist/showcase/browser", "port": 4300, "push": null },
+  "api": { "port": 4310 },
+  "origins": ["http://localhost:4200"],
+  "builder": { "attempts": 3, "budget": 3 },
+  "perDay": 20,
+  "mail": { "from": "apploop@example.com", "command": null },
+  "people": [
+    { "id": "dev", "name": "Dana (dev)", "mail": "dana@example.com", "dev": true },
+    { "id": "noor", "name": "Noor", "mail": "noor@example.com" },
+    { "id": "teun", "name": "Teun", "mail": "teun@example.com" }
+  ]
+}

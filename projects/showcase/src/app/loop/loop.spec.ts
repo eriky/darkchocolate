@@ -1,0 +1,81 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { appConfig } from '../app.config';
+import { IssueView } from './issue-view';
+import { Loop } from './loop';
+import { LoopPage } from './loop-page';
+import type { Hello, Issue } from './model';
+import { TryBar } from './try-bar';
+
+const HELLO: Hello = { name: 'Test', trying: null, live: 'http://localhost:4300/', people: [{ id: 'dev', name: 'Dana', dev: true }, { id: 'noor', name: 'Noor', dev: false }, { id: 'teun', name: 'Teun', dev: false }] };
+const issue = (number: number, own: Partial<Issue> = {}): Issue => ({ number, kind: 'idea', title: `Idea ${number}`, answers: { want: `Idea ${number}`, why: 'It takes long' }, part: null, facts: [], pictures: [], by: 'noor', at: `2026-12-2${number}T10:00:00Z`, state: 'new', votes: [], talk: [], steps: [], news: [], round: 0, cost: 0, preview: null, summary: '', ...own });
+
+function begin(issues: readonly Issue[], me = 'noor', trying: number | null = null) {
+  TestBed.configureTestingModule({ providers: [...appConfig.providers, provideRouter([])] });
+  const loop = TestBed.inject(Loop);
+  loop.hello.set({ ...HELLO, trying });
+  loop.me.set(HELLO.people.find(({ id }) => id === me)!);
+  loop.issues.set(issues);
+  loop.loaded.set(true);
+  const act = vi.spyOn(loop, 'act').mockResolvedValue(true);
+  return { loop, act };
+}
+const buttons = (host: HTMLElement) => [...host.querySelectorAll('button')].map((own) => own.textContent!.trim()).filter(Boolean);
+
+describe('what people asked for', () => {
+  it('has the most wanted first', async () => {
+    begin([issue(1), issue(2, { votes: ['teun', 'dev'] }), issue(3)]);
+    const page = TestBed.createComponent(LoopPage);
+    await page.whenStable();
+    expect([...page.nativeElement.querySelectorAll('li b')].map((own: Element) => own.textContent)).toEqual(['Idea 2', 'Idea 3', 'Idea 1']);
+  });
+
+  it('says so when AppLoop does not run', async () => {
+    TestBed.configureTestingModule({ providers: [...appConfig.providers, provideRouter([])] });
+    const page = TestBed.createComponent(LoopPage);
+    await page.whenStable();
+    expect(page.nativeElement.textContent).toContain('AppLoop is not running');
+  });
+
+  it.each([
+    ['dev', 'new', ['Go, make it', 'Not for now']],
+    ['noor', 'new', []],
+    ['noor', 'ready', ['Put it live']],
+    ['teun', 'ready', []],
+    ['dev', 'live', ['Take it back']],
+    ['dev', 'failed', ['Try again', 'Stop']],
+  ] as const)('gives %s at “%s” what fits: %j', async (me, state, expected) => {
+    begin([issue(1, { state })], me);
+    const view = TestBed.createComponent(IssueView);
+    view.componentRef.setInput('issue', issue(1, { state }));
+    await view.whenStable();
+    expect(buttons(view.nativeElement.querySelector('.buttons'))).toEqual(expected);
+  });
+
+  it('does not show what the person who asked wrote as HTML', async () => {
+    const bad = issue(1, { title: '<img src=x onerror=alert(1)>', talk: [{ id: 's1', by: 'teun', at: '2026-12-21T10:00:00Z', text: '<b class="evil">hi</b>' }] });
+    begin([bad]);
+    const view = TestBed.createComponent(IssueView);
+    view.componentRef.setInput('issue', bad);
+    await view.whenStable();
+    expect(view.nativeElement.querySelector('.evil, img[src=x]')).toBeNull();
+  });
+
+  it('sends what should be different from the copy you try', async () => {
+    const { act } = begin([issue(1, { state: 'ready', summary: 'There is a button.' })], 'noor', 1);
+    const bar = TestBed.createComponent(TryBar);
+    await bar.whenStable();
+    const field = bar.nativeElement.querySelector('textarea') as HTMLTextAreaElement;
+    field.value = 'Make it blue';
+    field.dispatchEvent(new Event('input'));
+    await bar.whenStable();
+    [...bar.nativeElement.querySelectorAll('button')].find((own: HTMLElement) => own.textContent!.includes('Change it')).click();
+    expect(act).toHaveBeenCalledWith(1, 'change', { text: 'Make it blue', part: null });
+  });
+
+  it('offers ideas of others while you type yours, and tells the button what is yours', () => {
+    const { loop } = begin([issue(1, { by: 'teun', title: 'Export the bookings' }), issue(2, { news: ['noor'] })]);
+    expect(loop.api.ideas('an export please').map(({ id }) => id)).toEqual(['1']);
+    expect(loop.api.mine().map(({ id, news }) => [id, news])).toEqual([['2', true]]);
+  });
+});

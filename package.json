@@ -9,6 +9,8 @@
     "build": "ng build optimus-ext && ng build showcase",
     "lib": "ng build optimus-ext",
     "test": "ng test optimus-ext --watch=false && ng test showcase --watch=false",
+    "apploop": "node apploop/server.mjs",
+    "apploop:test": "node --test apploop/*.test.mjs",
     "ext:docs": "node tools/ext-docs.mjs",
     "ext:eject": "node tools/ext-eject.mjs",
     "check": "npm run ext:docs -- --check && npm test && npm run build"

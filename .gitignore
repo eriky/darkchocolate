@@ -4,3 +4,4 @@ out-tsc/
 .angular/
 __screenshots__/
 .vitest-attachments/
+.apploop/
