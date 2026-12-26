@@ -1,9 +1,8 @@
 name: Check and publish
 
+# Only by hand: a run on main publishes the showcase to GitHub Pages.
+# To check and publish by itself, add `push: { branches: [main] }` and `pull_request:`.
 on:
-  push:
-    branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
