@@ -391,6 +391,7 @@ export class Engine extends EventEmitter {
 
   /** The live branch begins where you are now; your own branch is never touched. What was busy waits for a new go. */
   async open() {
+    if (await git(this.root, 'branch', '--list', 'apploop')) throw new Error('You have a branch “apploop”, and git cannot keep “apploop/live” beside it. Give yours another name.');
     await git(this.root, 'rev-parse', '--verify', '-q', LIVE).catch(async () => git(this.root, 'update-ref', LIVE, await git(this.root, 'rev-parse', 'HEAD')));
     for (const issue of this.issues) {
       issue.preview = null;
