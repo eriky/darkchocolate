@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
  * R-ext-boundary: the extension kit (`projects/optimus-ext`, `optimus-ext/<name>`) holds
  * components Optimus UI does not have yet, each one a future Optimus feature request
  * (`docs/research/optimus-extension-kit.md`). It may depend on what Optimus itself depends on —
- * Angular, the CDK, RxJS — and on Optimus UI, nothing else: never the app kit (`@starter/kit`),
+ * Angular, the CDK, RxJS — and on Optimus UI, nothing else: never the kit of an app,
  * Transloco, NgRx or the app. A static scan of the sources.
  */
 

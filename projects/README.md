@@ -1,11 +1,8 @@
-# OX, the example app
+# The example app
 
-Copied from [ox](https://github.com/vis-iks/ox). AppLoop is tried on it. The commands and paths here start at the root of
-the repository.
-
-OX is short for Optimus UI extensions: `optimus-ext`, a set of components Optimus UI does not have,
-and a website that shows them next to Optimus UI's own components. The library was copied from `app-template` with the same folders and
-doc tooling. The package was called `@starter/optimus-ext` there.
+AppLoop is tried on the showcase of [ox](https://github.com/vis-iks/ox): `optimus-ext`, a set of Angular components
+Optimus UI does not have, and a website that shows them next to Optimus UI's own. Run the commands from the root of the
+repository; the paths start there too.
 
 ```sh
 npm install
@@ -20,44 +17,27 @@ The tests run in headless Chromium (`npx playwright install chromium` on a new m
 
 | Path | What |
 |---|---|
-| `projects/optimus-ext/` | The library. Start with its `AGENTS.md` |
-| `projects/optimus-ext/src/docs/` | Generated docs for people and LLMs: `llms.txt`, a Markdown page per component, `manifest.json`. In the package under `docs/`, on the site under `/llms/` |
+| `projects/optimus-ext/` | The library. Start with its [`AGENTS.md`](optimus-ext/AGENTS.md) |
+| `projects/optimus-ext/src/docs/` | Generated docs: `llms.txt`, a Markdown page per component, `manifest.json` |
 | `projects/optimus-ext/demos/`, `templates/` | The examples and whole pages the showcase runs |
 | `projects/showcase/` | The website: every component by what it is for, recipes and foundations |
-| `tools/` | The doc generator and the eject tool |
+| `tools/` | The doc generator, the eject tool and the pages for GitHub |
 
-## The showcase
+## Adding to the showcase
 
-`projects/showcase/src/app/`. Components are grouped by what they are for and shown running at their
-real size; each has a page with a stage to change its width, theme and example. The palette button in
-the bar changes the theme of the whole site.
-
-- A new component needs a demo, a `FEATURE-REQUEST.md` with an Accessibility section, a line in
-  `purposes.ts` (its group) and one in `taxonomy.ts` (atom, molecule or organism). A test fails when a
-  line is missing.
-- A posed example is a file in `scenes/` named after the component, with a line in `scenes.ts`. The
-  file is also the code the stage shows. A component without one shows the first example of its docs,
-  at the size in `tiles.ts`.
-- Optimus UI's own components are the `p-…` files in `scenes/`, listed in `basics.ts`.
-- A recipe is a whole page: a component in `recipes/` or `projects/optimus-ext/templates/`, listed in
+- **A component** needs a demo, a `FEATURE-REQUEST.md` with an Accessibility section, a line in `purposes.ts` (its group)
+  and one in `taxonomy.ts` (atom, molecule or organism). A test fails when a line is missing.
+- **A posed example** is a file in `scenes/` named after the component, with a line in `scenes.ts`. Without one, the
+  first example of its docs is shown, at the size in `tiles.ts`.
+- **A recipe** is a whole page: a component in `recipes/` or `projects/optimus-ext/templates/`, listed in
   `recipes/index.ts`.
-- The site is built with Optimus UI and this kit, on the theme's tokens, so it follows the preset.
-- Style it with classes only. A rule on a bare element (`table`, `h2`) wins from the kit's own styles.
-
-## Syncing with app-template
-
-`src/`, `demos/`, `templates/` and `testing/` under `projects/optimus-ext/` began as copies.
-The package is `optimus-ext` here and `@starter/optimus-ext` in `app-template`, and components have been
-fixed here since, so compare before you copy a file either way. Replace the name in files you move, then run `npm run ext:docs`.
-Its `AGENTS.md` and the two scripts in `tools/` have small path edits. The boundary test moved to
-`projects/showcase/src/app/boundary.spec.ts`.
+- **Optimus UI's own components** are the `p-…` files in `scenes/`, listed in `basics.ts`.
+- **Style with classes only.** A rule on a bare element (`table`, `h2`) wins from the kit's own styles.
 
 ## Publishing
 
-Start `.github/workflows/pages.yml` by hand on `main` (a push does not start it here): the docs check, all tests, both builds, and then the
-site goes to GitHub Pages. The build takes the folder the site lives in from the settings of the
-repository, so the same workflow serves `/darkchocolate/` and a domain of its own. `tools/pages.mjs` puts a copy of the page
-at every route, because GitHub Pages answers a direct link such as `/component/kpi` with a 404 otherwise.
+Start `.github/workflows/pages.yml` by hand on `main`; a push does not start it. It checks the docs, runs all tests, makes
+both builds and puts the showcase on GitHub Pages.
 
-The map demos load tiles from public servers (OpenFreeMap, OpenStreetMap, ArcGIS, NASA GIBS).
-Check their usage terms before hosting the showcase publicly.
+The map demos load tiles from public servers (OpenFreeMap, OpenStreetMap, ArcGIS, NASA GIBS). Check their usage terms
+before you publish.
