@@ -8,6 +8,8 @@ const LIVE = 'refs/heads/apploop/live';
 const NOTES = '.apploop-issue';
 const APPLOOP = 'apploop';
 const MOST_LINES = 2000;
+/** It passed its checks, and its copy is up to try. */
+const TRIED = ['ready', 'agreed'];
 /** Something the person who asked can read. */
 export class Refused extends Error {}
 const quoted = (text) => `'${text.replaceAll("'", `'\\''`)}'`;
@@ -17,8 +19,8 @@ const now = () => new Date().toISOString();
  * The loop: report, go, build, checks, try, live. Which step comes next is decided here, in plain code; the agents
  * only fill in a step. All it knows of an app is in `apploop.config.json`.
  *
- * new → (go) waiting → building → checking → ready → publishing → live
- *            building → question → building;  ready → (a change) building;  any → stopped or failed → (go) again
+ * new → (go) waiting → building → checking → ready → (who asked agrees) agreed → (a developer) publishing → live
+ *            building → question → building;  ready, agreed → (a change) building;  any → stopped or failed → (go) again
  */
 export class Engine extends EventEmitter {
   constructor({ root, config, builder, mail, home = join(root, '.apploop'), tools = resolve(import.meta.dirname, '..') }) {
@@ -84,7 +86,7 @@ export class Engine extends EventEmitter {
       writeFileSync(join(folder, file), data);
       return { ...picture, file };
     });
-    const issue = { ...own, pictures, number, by, at: now(), state: 'new', votes: [], talk: [], steps: [], news: [], round: 0, cost: 0, session: null, preview: null, summary: '' };
+    const issue = { ...own, pictures, number, by, at: now(), state: 'new', votes: [], talk: [], steps: [], news: [], round: 0, cost: 0, session: null, preview: null, summary: '', agreed: null };
     this.issues.push(issue);
     this.save();
     if (!this.person(by).dev) this.tell(issue, 'came in', `${this.nameOf(by)} sent this. It waits for your go.`, { devs: true });
@@ -126,7 +128,7 @@ export class Engine extends EventEmitter {
   change(by, number, text, part) {
     const issue = this.one(number);
     if (!this.mayTry(by, issue)) throw new Refused('Only who asked for it and the developers can change it.');
-    if (issue.state !== 'ready') throw new Refused('Wait until it is ready to try.');
+    if (!TRIED.includes(issue.state)) throw new Refused('Wait until it is ready to try.');
     this.say(issue, by, text, part ? { part } : {});
     this.enqueue(issue, nextPrompt(text, part));
   }
@@ -141,12 +143,27 @@ export class Engine extends EventEmitter {
     this.set(issue, { state: 'stopped' });
     this.next();
   }
-  /** Happy with it: it goes live by itself. */
-  publish(by, number) {
+  /** Who asked is happy with it, as it is now: a developer has the last look. */
+  async agree(by, number) {
     const issue = this.one(number);
-    if (!this.mayTry(by, issue)) throw new Refused('Only who asked for it and the developers can put it live.');
-    if (issue.state !== 'ready') throw new Refused('It has to be ready and pass its checks first.');
-    this.say(issue, by, 'This is what I meant. Put it live.');
+    this.person(by);
+    if (by !== issue.by) throw new Refused('Only who asked for it can say that this is it.');
+    const ready = () => { if (issue.state !== 'ready') throw new Refused('It has to be ready and pass its checks first.'); };
+    ready();
+    const commit = await this.head(issue);
+    ready();
+    this.say(issue, by, 'This is what I meant.');
+    if (!this.person(by).dev) this.tell(issue, 'waits for your last look', `${this.nameOf(by)} tried it and is happy with it. Try it and read the change (branch apploop/${number}), then put it live or say what should be different.`, { devs: true });
+    this.set(issue, { state: 'agreed', agreed: { by, commit, at: now() } });
+  }
+  /** A developer had the last look: it goes live by itself. */
+  publish(by, number) {
+    this.dev(by);
+    const issue = this.one(number);
+    if (!TRIED.includes(issue.state)) throw new Refused('It has to be ready and pass its checks first.');
+    if (issue.state !== 'agreed') throw new Refused('Who asked for it has to say first that this is it.');
+    issue.liveBy = by;
+    this.say(issue, by, 'Put it live.');
     this.set(issue, { state: 'publishing' });
     // One at a time: each is checked together with all that went before.
     this.releasing = this.releasing.then(() => this.job(issue, (signal) => this.release(issue, signal)));
@@ -169,7 +186,9 @@ export class Engine extends EventEmitter {
 
   // The work
 
+  /** What somebody agreed to is what was there then, so anything new has to be agreed to again. */
   enqueue(issue, prompt) {
+    issue.agreed = null;
     issue.prompt = prompt;
     this.set(issue, { state: 'waiting' });
     this.next();
@@ -331,7 +350,7 @@ export class Engine extends EventEmitter {
       signal.throwIfAborted();
       if (!failed.length) {
         this.say(issue, APPLOOP, made.text);
-        this.tell(issue, 'is ready to try', `${made.text}\n\nTry it here: ${this.url(issue)}?as=${issue.by}\nNot quite it? Point at it there and say what should be different. Happy? Put it live with one button.`);
+        this.tell(issue, 'is ready to try', `${made.text}\n\nTry it here: ${this.url(issue)}?as=${issue.by}\nNot quite it? Point at it there and say what should be different. Happy? Say so with one button, and a developer puts it live.`);
         return this.set(issue, { state: 'ready' });
       }
       ask = fixPrompt(failed);
@@ -352,6 +371,7 @@ export class Engine extends EventEmitter {
   }
   as = () => ['-c', 'user.name=AppLoop', '-c', `user.email=${this.config.mail.from}`];
   files = async (cwd) => (await git(cwd, 'diff', '--name-only', '--no-renames', `${LIVE}...HEAD`)).split('\n').filter(Boolean);
+  head = (issue) => git(this.work(issue), 'rev-parse', 'HEAD');
   differs = async (cwd) => (await this.files(cwd)).length > 0;
 
   /** All checks at once. The rules come from the running AppLoop, never from the copy that is judged. */
@@ -373,6 +393,11 @@ export class Engine extends EventEmitter {
 
   async release(issue, signal) {
     const cwd = this.work(issue);
+    if ((await this.head(issue)) !== issue.agreed.commit) {
+      this.say(issue, APPLOOP, 'It is not what was agreed to any more. Have another look.');
+      this.tell(issue, 'needs another look', 'It changed after you agreed to it, so it did not go live.');
+      return this.set(issue, { state: 'ready', agreed: null });
+    }
     const before = { commit: await git(this.root, 'rev-parse', LIVE), site: this.data.site };
     const upToDate = await git(cwd, 'merge-base', '--is-ancestor', LIVE, 'HEAD').then(() => true, () => false);
     if (!upToDate) {
@@ -381,12 +406,13 @@ export class Engine extends EventEmitter {
       const failed = merged ? await this.check(issue, cwd, signal) : [];
       if (!merged || failed.length) {
         this.say(issue, APPLOOP, 'Something else went live first, and the two do not fit together yet. I am solving that; then have another look.');
+        issue.agreed = null;
         const files = (await git(cwd, 'diff', '--name-only', '--diff-filter=U')).split('\n').filter(Boolean);
         return this.build(issue, merged ? fixPrompt(failed) : mergePrompt(files), signal);
       }
       this.set(issue, { state: 'publishing' });
     }
-    const commit = await git(this.root, ...this.as(), 'commit-tree', await git(cwd, 'rev-parse', 'HEAD^{tree}'), '-p', before.commit, '-p', await git(cwd, 'rev-parse', 'HEAD'), '-m', `${issue.title}\n\nAppLoop #${issue.number}, go by ${this.nameOf(issue.goBy)}\n\n${issue.summary}`);
+    const commit = await git(this.root, ...this.as(), 'commit-tree', await git(cwd, 'rev-parse', 'HEAD^{tree}'), '-p', before.commit, '-p', await git(cwd, 'rev-parse', 'HEAD'), '-m', `${issue.title}\n\nAppLoop #${issue.number}, go by ${this.nameOf(issue.goBy)}, agreed by ${this.nameOf(issue.agreed.by)}, put live by ${this.nameOf(issue.liveBy)}\n\n${issue.summary}`);
     // What was checked is what goes live: the same build, not a new one.
     this.keepSite(cwd, commit);
     await git(this.root, 'update-ref', LIVE, commit, before.commit);
@@ -420,7 +446,7 @@ export class Engine extends EventEmitter {
       if (['building', 'checking', 'publishing', 'waiting'].includes(issue.state)) {
         this.say(issue, APPLOOP, 'AppLoop was started again while this was busy. Give it a new go.');
         issue.state = 'failed';
-      } else if (issue.state === 'ready') {
+      } else if (TRIED.includes(issue.state)) {
         if (this.previews.size < this.config.preview.ports.length && existsSync(this.work(issue))) {
           this.previews.set(issue.number, { port: this.freePort(), kill: () => {} });
           this.openPreview(issue, this.work(issue));

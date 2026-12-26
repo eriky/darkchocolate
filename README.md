@@ -1,7 +1,7 @@
 # Dark Chocolate
 
 A small dark factory for the apps you build. People say in the app what they want of it, one developer says go, and
-the change is built, checked and put up to try. When it is right, one button puts it live.
+the change is built, checked and put up to try. When it is right, a developer puts it live with one button.
 
 The part that does this is called **AppLoop**. This is a first version, to try on your own machine.
 
@@ -11,7 +11,8 @@ The part that does this is called **AppLoop**. This is a first version, to try o
 3. **Go.** One developer says go. Claude builds it in a copy of its own.
 4. **Check.** Tests, a build and a second agent look at it. What fails goes back to the builder.
 5. **Try.** The copy runs at its own address. Point at a part, say what should be different and see it change.
-6. **Live.** One button puts it live, and one takes it back. Whoever asked gets a mail at each step.
+6. **Agree.** Whoever asked says that this is it, and a developer has a last look.
+7. **Live.** One button puts it live, and one takes it back. Whoever asked gets a mail at each step.
 
 ```sh
 npm install

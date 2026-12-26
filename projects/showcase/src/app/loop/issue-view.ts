@@ -10,7 +10,7 @@ import { PictureView } from 'optimus-ext-templates/feedback-button/widget/pictur
 import { KINDS, inWords } from 'optimus-ext-templates/feedback-button/widget/questions';
 import { fullDate, since } from 'optimus-ext-templates/feedback-button/widget/words';
 import { Loop } from './loop';
-import { type Issue, STATES, isBusy, wanted } from './model';
+import { type Issue, STATES, isBusy, isTried, wanted } from './model';
 import { StepsView } from './steps-view';
 
 /** One number: what was asked, where it is in the loop, the one thing you can do now, and what everybody says. */
@@ -32,8 +32,9 @@ import { StepsView } from './steps-view';
       <p>{{ next() }}</p>
       <div class="buttons">
         @if (dev() && canGo()) { <p-button icon="pi pi-play" [label]="own.state === 'new' ? 'Go, make it' : 'Try again'" (onClick)="loop.act(own.number, 'go')" /> }
-        @if (own.preview; as preview) { <a class="p-button p-component" [class.off]="!preview.up" [attr.href]="preview.up ? address(preview.port) : null" target="_blank" rel="noopener"><i class="pi pi-external-link" aria-hidden="true"></i>{{ !preview.up ? 'Starts up…' : own.state === 'ready' ? 'Try it' : 'Watch it change' }}</a> }
-        @if (own.state === 'ready' && loop.mayTry(own)) { <p-button severity="success" icon="pi pi-check" label="Put it live" (onClick)="loop.act(own.number, 'publish')" /> }
+        @if (own.preview; as preview) { <a class="p-button p-component" [class.off]="!preview.up" [attr.href]="preview.up ? address(preview.port) : null" target="_blank" rel="noopener"><i class="pi pi-external-link" aria-hidden="true"></i>{{ !preview.up ? 'Starts up…' : isTried(own) ? 'Try it' : 'Watch it change' }}</a> }
+        @if (loop.mayAgree(own)) { <p-button severity="success" icon="pi pi-check" label="This is it" (onClick)="loop.act(own.number, 'agree')" /> }
+        @if (loop.mayPublish(own)) { <p-button severity="success" icon="pi pi-check" label="Put it live" (onClick)="loop.act(own.number, 'publish')" /> }
         @if (dev() && canStop()) { <p-button severity="secondary" [text]="true" [label]="own.state === 'new' ? 'Not for now' : 'Stop'" (onClick)="loop.act(own.number, 'stop')" /> }
         @if (dev() && own.state === 'live') { <p-button severity="secondary" [text]="true" icon="pi pi-undo" label="Take it back" (onClick)="loop.act(own.number, 'undo')" /> }
       </div>
@@ -114,7 +115,10 @@ export class IssueView {
       case 'building': return 'It is being made. You can watch it change.';
       case 'question': return may ? 'There is a question below. Answer it, and it goes on by itself.' : `It waits for an answer from ${asker}.`;
       case 'checking': return 'It is made. The tests and a second look come now.';
-      case 'ready': return may ? 'Try it. Not quite it? Point at it there and say what should be different. Happy? Put it live.' : `You can try it. ${asker} or a developer puts it live.`;
+      case 'ready':
+        if (this.loop.mayAgree(issue)) return 'Try it. Not quite it? Point at it there and say what should be different. Happy? Say that this is it, and a developer puts it live.';
+        return may ? `Try it. Not quite it? Point at it there and say what should be different. When ${asker} is happy with it, you can put it live.` : `You can try it. ${asker} says whether this is it, and a developer puts it live.`;
+      case 'agreed': return this.dev() ? `${asker} is happy with it. Try it, read the change on the branch apploop/${issue.number}, and put it live.` : `${asker} is happy with it. A developer has a last look and puts it live.`;
       case 'publishing': return 'It goes live, together with all that went live before it.';
       case 'live': return issue.summary || 'It is live.';
       case 'failed': return this.dev() ? 'It got stuck. Look at the steps below, say what helps, and try again.' : 'It got stuck. A developer looks at it.';
@@ -128,6 +132,7 @@ export class IssueView {
   protected readonly pictures = computed(() => this.issue().pictures.map(({ file, ...own }) => ({ ...own, src: this.loop.file(this.issue().number, file) })));
   protected readonly facts = computed(() => [{ items: this.issue().facts.filter(({ lines }) => !lines).map(({ name, value }) => ({ label: name, value })) }]);
   protected readonly errors = computed(() => this.issue().facts.find(({ lines }) => lines)?.lines);
+  protected readonly isTried = isTried;
   protected readonly since = since;
   protected readonly fullDate = fullDate;
 

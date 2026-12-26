@@ -2,7 +2,8 @@
 
 People say in the app what they want of it. Others vote and comment. One developer says go: it is built, checked and
 put up at an address of its own. Whoever asked tries it, points at what should be different and sees it change. When
-it is right, one button puts it live. Everybody who asked for it gets a mail at each step.
+they say that this is it, a developer has a last look and puts it live with one button. Everybody who asked for it gets
+a mail at each step.
 
 ```sh
 npm install
@@ -21,11 +22,16 @@ Work of your own goes live too: stop AppLoop, `git push . HEAD:apploop/live` (or
 ## The loop
 
 ```
-new ─go→ building → checking → ready ─put it live→ publishing → live ─take it back→ stopped
-           ↑  ↓         │        │                     │
-        question    what fails   a change       something else went live first:
-      (mail, answer) goes back   (point, say)   both are checked together
+new ─go→ building → checking → ready ─this is it→ agreed ─put it live→ publishing → live ─take it back→ stopped
+           ↑  ↓         │        │                  │                       │
+        question    what fails   a change        a change            something else went live first:
+      (mail, answer) goes back   (point, say)    (agree again)       both are checked together
 ```
+
+Two people have to say yes before something goes live: whoever asked says that this is it, and after that a developer
+puts it live. What they said yes to is one commit. Any change after it, also one that solves a conflict, has to be tried
+and agreed to again. When something else went live first and the two fit together and pass the checks, it goes on by
+itself.
 
 | Part | What |
 |---|---|
@@ -57,15 +63,13 @@ The app side is Angular with Optimus UI. An app in something else needs the butt
 
 What a visitor types ends in a prompt. So the builder can read and edit files in its own copy and nothing else: no
 shell, no network. The checks run without your keys. Files under `protect` are compared by code, with the settings
-AppLoop started with. Nothing is made without a developer's go.
+AppLoop started with. Nothing is made without a developer's go, and nothing goes live without a developer's last look.
 
 **Not there yet, and needed before anybody else uses it:**
 
 - **A login.** You choose who you are from a list, so anybody can be the developer. It listens on this machine only.
 - **Walls around the copies.** Preview and checks run code that was just made, as you, on your machine. That is the
   first reason for containers.
-- **Rights after the go.** Whoever asked can ask for more and put it live without a second look of a developer. The
-  checks still have to pass.
 
 ## Where the ideas come from
 

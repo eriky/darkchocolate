@@ -40,8 +40,11 @@ describe('what people asked for', () => {
   it.each([
     ['dev', 'new', ['Go, make it', 'Not for now']],
     ['noor', 'new', []],
-    ['noor', 'ready', ['Put it live']],
+    ['noor', 'ready', ['This is it']],
     ['teun', 'ready', []],
+    ['dev', 'ready', ['Stop']],
+    ['noor', 'agreed', []],
+    ['dev', 'agreed', ['Put it live', 'Stop']],
     ['dev', 'live', ['Take it back']],
     ['dev', 'failed', ['Try again', 'Stop']],
   ] as const)('gives %s at “%s” what fits: %j', async (me, state, expected) => {
@@ -87,6 +90,25 @@ describe('what people asked for', () => {
     await bar.whenStable();
     [...bar.nativeElement.querySelectorAll('button')].find((own: HTMLElement) => own.textContent!.includes('Change it')).click();
     expect(act).toHaveBeenCalledWith(1, 'change', { text: 'Make it blue', part: null });
+  });
+
+  it.each([
+    ['noor', 'ready', 'This is it', 'agree'],
+    ['dev', 'agreed', 'Put it live', 'publish'],
+  ] as const)('lets %s at “%s” press “%s” in the copy', async (me, state, label, what) => {
+    const { act } = begin([issue(1, { state })], me, 1);
+    const bar = TestBed.createComponent(TryBar);
+    await bar.whenStable();
+    [...bar.nativeElement.querySelectorAll('button')].find((own: HTMLElement) => own.textContent!.trim() === label).click();
+    expect(act).toHaveBeenCalledWith(1, what);
+  });
+
+  it('gives who asked no way in the copy to put it live', async () => {
+    begin([issue(1, { state: 'agreed' })], 'noor', 1);
+    const bar = TestBed.createComponent(TryBar);
+    await bar.whenStable();
+    expect(buttons(bar.nativeElement)).toEqual(['Point at it', 'Change it']);
+    expect(bar.nativeElement.textContent).toContain('A developer has a last look');
   });
 
   it('leads from the copy to the app once it is live', async () => {

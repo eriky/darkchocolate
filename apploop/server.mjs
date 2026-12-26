@@ -96,7 +96,7 @@ export function api(engine) {
         if (path === '/api/issues') return send(response, 200, { number: engine.report(by, reportOf(body)).number });
         const said = text(body.text);
         const needed = () => { if (!said) throw new Refused('Say something first.'); return said; };
-        const act = { vote: () => engine.vote(by, at), seen: () => engine.seen(by, at), comment: () => engine.comment(by, at, needed()), go: () => engine.go(by, at), change: () => engine.change(by, at, needed(), partOf(body.part)), publish: () => engine.publish(by, at), stop: () => engine.stop(by, at), undo: () => engine.undo(by, at) }[what];
+        const act = { vote: () => engine.vote(by, at), seen: () => engine.seen(by, at), comment: () => engine.comment(by, at, needed()), go: () => engine.go(by, at), change: () => engine.change(by, at, needed(), partOf(body.part)), agree: () => engine.agree(by, at), publish: () => engine.publish(by, at), stop: () => engine.stop(by, at), undo: () => engine.undo(by, at) }[what];
         if (act) {
           await act();
           return send(response, 200, {});

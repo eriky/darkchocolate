@@ -8,7 +8,7 @@ import { Draft } from 'optimus-ext-templates/feedback-button/widget/draft';
 import { ErrorLog } from 'optimus-ext-templates/feedback-button/widget/facts';
 import { Pointer } from 'optimus-ext-templates/feedback-button/widget/pointer';
 import { Loop } from './loop';
-import { type Issue, STATES, isBusy } from './model';
+import { type Issue, STATES, isBusy, isTried } from './model';
 
 /** Lies over a copy of the app that was made for one number: point at a thing, say what should be different, and see it change. */
 @Component({
@@ -30,15 +30,17 @@ import { type Issue, STATES, isBusy } from './model';
             @if (busy()) { <p role="status"><i class="pi pi-spin pi-spinner" aria-hidden="true"></i>{{ own.state === 'building' ? 'The page changes by itself.' : 'You see the new version. It is being checked: ' + step() }}</p> }
             @else if (own.state === 'question') { <p>{{ question() }}</p> }
             @else if (own.state === 'live') { <p>It is live. <a class="nx-link" [href]="loop.hello()?.live">Open the app</a></p> }
+            @else if (own.state === 'agreed') { <p>{{ loop.nameOf(own.by) }} is happy with it. {{ loop.mayPublish(own) ? 'Have a last look, and put it live.' : 'A developer has a last look and puts it live.' }}</p> }
             @else if (own.summary) { <p>{{ own.summary }}</p> }
-            @if (loop.mayTry(own) && (own.state === 'ready' || own.state === 'question')) {
+            @if (loop.mayTry(own) && (isTried(own) || own.state === 'question')) {
               <form (submit)="$event.preventDefault(); send(own)">
                 @if (draft.part(); as part) { <span class="part"><i class="pi pi-map-marker" aria-hidden="true"></i><span>{{ part.name }}</span><p-button size="small" severity="secondary" [text]="true" [rounded]="true" icon="pi pi-times" ariaLabel="Not about this part" (onClick)="draft.part.set(null)" /></span> }
                 <textarea pTextarea rows="2" [autoResize]="true" [attr.aria-label]="ask()" [placeholder]="ask()" [ngModelOptions]="{ standalone: true }" [ngModel]="text()" (ngModelChange)="text.set($event)" (keydown.enter)="$event.preventDefault(); send(own)"></textarea>
                 <div>
-                  @if (own.state === 'ready') { <p-button size="small" severity="secondary" icon="pi pi-bullseye" label="Point at it" (onClick)="draft.pointing.set(true)" /> }
+                  @if (isTried(own)) { <p-button size="small" severity="secondary" icon="pi pi-bullseye" label="Point at it" (onClick)="draft.pointing.set(true)" /> }
                   <p-button size="small" type="submit" [label]="own.state === 'question' ? 'Answer' : 'Change it'" [disabled]="!text().trim()" />
-                  @if (own.state === 'ready') { <p-button class="live" size="small" severity="success" icon="pi pi-check" label="Put it live" (onClick)="loop.act(own.number, 'publish')" /> }
+                  @if (loop.mayAgree(own)) { <p-button class="live" size="small" severity="success" icon="pi pi-check" label="This is it" (onClick)="loop.act(own.number, 'agree')" /> }
+                  @if (loop.mayPublish(own)) { <p-button class="live" size="small" severity="success" icon="pi pi-check" label="Put it live" (onClick)="loop.act(own.number, 'publish')" /> }
                 </div>
               </form>
             }
@@ -76,6 +78,7 @@ export class TryBar {
   protected readonly small = signal(false);
   protected readonly text = signal('');
   protected readonly states = STATES;
+  protected readonly isTried = isTried;
   protected readonly busy = computed(() => !!this.loop.trying() && isBusy(this.loop.trying()!));
   protected readonly step = computed(() => this.loop.trying()?.steps.filter(({ state }) => state === 'running').map(({ name }) => name).join(', ') || STATES[this.loop.trying()?.state ?? 'building'].name);
   protected readonly question = computed(() => this.loop.trying()?.talk.filter(({ question }) => question).at(-1)?.text ?? '');

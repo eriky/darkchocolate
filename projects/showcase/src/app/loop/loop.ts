@@ -25,9 +25,17 @@ export class Loop {
   nameOf(id: string): string {
     return this.hello()?.people.find((own) => own.id === id)?.name ?? 'AppLoop';
   }
-  /** Who asked for it and the developers can change it and put it live. */
+  /** Who asked for it and the developers can change it. */
   mayTry(issue: Issue): boolean {
     return !!this.me()?.dev || issue.by === this.me()?.id;
+  }
+  /** Who asked for it says that this is it. */
+  mayAgree(issue: Issue): boolean {
+    return issue.state === 'ready' && issue.by === this.me()?.id;
+  }
+  /** After that, a developer puts it live. */
+  mayPublish(issue: Issue): boolean {
+    return issue.state === 'agreed' && !!this.me()?.dev;
   }
 
   /** Asks whether there is an AppLoop. Only from this machine: a visitor's browser has no business there. */
@@ -62,7 +70,7 @@ export class Loop {
     return own;
   }
   /** Whether it was done; if not, `problem` says why. */
-  async act(number: number, what: 'vote' | 'seen' | 'comment' | 'go' | 'change' | 'publish' | 'stop' | 'undo', body: { readonly text?: string; readonly part?: (Part & { readonly page: string }) | null } = {}): Promise<boolean> {
+  async act(number: number, what: 'vote' | 'seen' | 'comment' | 'go' | 'change' | 'agree' | 'publish' | 'stop' | 'undo', body: { readonly text?: string; readonly part?: (Part & { readonly page: string }) | null } = {}): Promise<boolean> {
     this.problem.set(null);
     try {
       await this.post(`/api/issues/${number}/${what}`, body);

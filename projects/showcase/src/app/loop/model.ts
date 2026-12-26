@@ -1,7 +1,7 @@
 import type { Answers, Fact, KindId, Mark, Part } from 'optimus-ext-templates/feedback-button/widget/model';
 
 /** What AppLoop (`apploop/`) sends. */
-export type StateId = 'new' | 'waiting' | 'building' | 'question' | 'checking' | 'ready' | 'publishing' | 'live' | 'failed' | 'stopped';
+export type StateId = 'new' | 'waiting' | 'building' | 'question' | 'checking' | 'ready' | 'agreed' | 'publishing' | 'live' | 'failed' | 'stopped';
 export interface Person {
   readonly id: string;
   readonly name: string;
@@ -63,6 +63,7 @@ export const STATES: Readonly<Record<StateId, State>> = {
   question: { name: 'Has a question', tone: 'warn', group: 'busy' },
   checking: { name: 'Being checked', tone: 'info', group: 'busy' },
   ready: { name: 'Ready to try', tone: 'success', group: 'busy' },
+  agreed: { name: 'Waits for a last look', tone: 'warn', group: 'busy' },
   publishing: { name: 'Going live', tone: 'info', group: 'busy' },
   live: { name: 'Live', tone: 'success', group: 'live' },
   failed: { name: 'Needs a developer', tone: 'danger', group: 'busy' },
@@ -70,5 +71,7 @@ export const STATES: Readonly<Record<StateId, State>> = {
 };
 /** Something happens by itself now. */
 export const isBusy = ({ state }: Issue): boolean => ['waiting', 'building', 'checking', 'publishing'].includes(state);
+/** It passed its checks, and its copy is up to try. */
+export const isTried = ({ state }: Issue): boolean => state === 'ready' || state === 'agreed';
 /** Everybody who wants it: who asked for it counts too. */
 export const wanted = ({ by, votes }: Issue): number => new Set([by, ...votes]).size;

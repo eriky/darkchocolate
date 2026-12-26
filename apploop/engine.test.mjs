@@ -50,6 +50,11 @@ const until = async (engine, number, state) => {
   }
   return engine.one(number);
 };
+/** Both looks: who asked says that this is it, and a developer puts it live. */
+const release = async (engine, number) => {
+  await engine.agree('noor', number);
+  engine.publish('dev', number);
+};
 const edit = (cwd, from, to, file = 'page.txt') => writeFileSync(join(cwd, file), readFileSync(join(cwd, file), 'utf8').replace(from, to));
 
 test('from an idea to live, with a change in between, and back', async () => {
@@ -76,7 +81,7 @@ test('from an idea to live, with a change in between, and back', async () => {
   assert.match(asked[1].prompt, /Louder[\s\S]*h1/);
 
   engine.vote('teun', 1);
-  engine.publish('noor', 1);
+  await release(engine, 1);
   await until(engine, 1, 'live');
   assert.match(live(), /^HI/);
   assert.equal(git('rev-parse', 'main'), main, 'your own branch is left alone');
@@ -88,6 +93,69 @@ test('from an idea to live, with a change in between, and back', async () => {
   await engine.undo('dev', 1);
   assert.match(live(), /^hello/);
   assert.equal(git('show', 'apploop/live:page.txt').split('\n')[0], 'hello');
+});
+
+test('it takes two to put it live: who asked, and then a developer', async () => {
+  const { engine, git, mails, live } = await loop(async ({ cwd, session }) => {
+    if (session) edit(cwd, 'hi', 'HI');
+    else edit(cwd, 'hello', 'hi');
+    return { status: 'built', text: 'It says hi.', session: 's' };
+  });
+  engine.report('noor', idea());
+  await assert.rejects(engine.agree('noor', 1), /ready/);
+  engine.go('dev', 1);
+  await until(engine, 1, 'ready');
+  assert.throws(() => engine.publish('noor', 1), /Only a developer/);
+  assert.throws(() => engine.publish('dev', 1), /has to say first/);
+  await assert.rejects(engine.agree('dev', 1), /Only who asked/);
+  await assert.rejects(engine.agree('teun', 1), /Only who asked/);
+
+  await engine.agree('noor', 1);
+  assert.equal(engine.one(1).state, 'agreed');
+  assert.ok(mails.some(({ to, subject }) => to === 'dana@example.com' && subject.includes('last look')));
+  assert.throws(() => engine.publish('noor', 1), /Only a developer/);
+
+  engine.change('dev', 1, 'Louder');
+  await until(engine, 1, 'ready');
+  assert.equal(engine.one(1).agreed, null, 'what is new has to be agreed to again');
+  assert.throws(() => engine.publish('dev', 1), /has to say first/);
+  assert.match(live(), /^hello/);
+
+  await release(engine, 1);
+  await until(engine, 1, 'live');
+  assert.match(live(), /^HI/);
+  assert.match(git('log', '-1', '--format=%B', 'apploop/live'), /agreed by Noor, put live by Dana/);
+});
+
+test('what changed after it was agreed to does not go live', async () => {
+  const { engine, live } = await loop(async ({ cwd }) => { edit(cwd, 'hello', 'hi'); return { status: 'built', text: 'Done.' }; });
+  engine.report('noor', idea());
+  engine.go('dev', 1);
+  await until(engine, 1, 'ready');
+  await engine.agree('noor', 1);
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', 'by hand'], { cwd: engine.work(engine.one(1)) });
+  engine.publish('dev', 1);
+  await until(engine, 1, 'ready');
+  assert.equal(engine.one(1).agreed, null);
+  assert.match(live(), /^hello/);
+});
+
+test('what was agreed to still waits for its last look after a new start', async () => {
+  const { engine, live } = await loop(async ({ cwd }) => { edit(cwd, 'hello', 'hi'); return { status: 'built', text: 'Done.' }; });
+  engine.report('noor', idea());
+  engine.go('dev', 1);
+  await until(engine, 1, 'ready');
+  await engine.agree('noor', 1);
+  await engine.closePreview(engine.one(1));
+  const { root, config, builder, mail } = engine;
+  const again = new Engine({ root, config, builder, mail });
+  made.push({ engine: again, root });
+  await again.open();
+  assert.equal(again.one(1).state, 'agreed');
+  again.publish('dev', 1);
+  await until(again, 1, 'live');
+  assert.match(readFileSync(join(again.site(again.data.site), 'index.html'), 'utf8'), /^hi/);
+  assert.match(live(), /^hello/, 'the old one knows nothing of it');
 });
 
 test('a question goes to who asked, and the answer goes on', async () => {
@@ -137,15 +205,16 @@ test('two at once: the second is checked together with the first, and a conflict
   }, { ports: 3 });
   for (const title of ['First', 'Second', 'Third']) engine.go('dev', engine.report('noor', idea(title)).number);
   for (const number of [1, 2, 3]) await until(engine, number, 'ready');
-  engine.publish('noor', 1);
-  engine.publish('noor', 2);
+  await release(engine, 1);
+  await release(engine, 2);
   await until(engine, 2, 'live');
   assert.equal(live(), 'one\n\n\n\n\ntwo\n');
-  engine.publish('noor', 3);
+  await release(engine, 3);
   await until(engine, 3, 'building');
   await until(engine, 3, 'ready');
   assert.equal(live(), 'one\n\n\n\n\ntwo\n', 'it waits for another look');
-  engine.publish('noor', 3);
+  assert.throws(() => engine.publish('dev', 3), /has to say first/, 'also of who asked');
+  await release(engine, 3);
   await until(engine, 3, 'live');
   assert.match(live(), /^one and three/);
 });
@@ -190,6 +259,8 @@ test('the API answers the app, and no other site', async () => {
   assert.equal((await post('/issues', { kind: 'idea', title: 'Hi' }, { 'x-person': 'nobody' })).status, 400);
   assert.equal((await post('/issues', { kind: 'idea', title: 'Hi', mail: 'noor@home.example' }, { origin: 'http://localhost:4200' })).status, 200);
   assert.equal((await post('/issues/1/go', {})).status, 400);
+  assert.match((await (await post('/issues/1/agree', {})).json()).problem, /ready/);
+  assert.match((await (await post('/issues/1/publish', {})).json()).problem, /Only a developer/);
   const [first] = await (await fetch(`${at}/issues`)).json();
   assert.equal(first.title, 'Hi');
   assert.equal(first.mail, undefined);
